@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { createClient, getRememberMe, setRememberMe } from "@/lib/supabase/client";
+import { resolveHomePath } from "@/app/aspire/actions";
 import "./login.css";
 
 export default function LoginPage() {
@@ -60,19 +61,9 @@ export default function LoginPage() {
         persistSessionBackup(response.data.session);
       }
 
-      if(response.data.user?.user_metadata?.aspire_application === true){
-        const u=response.data.user;
-        const {data:membership,error:membershipError}=await supabase.from("aspire_members").select("status").eq("user_id",u.id).maybeSingle();
-        if(membershipError)throw membershipError;
-        if(!membership){
-          const {error:applicationError}=await supabase.from("aspire_members").insert({user_id:u.id,email:u.email,full_name:String(u.user_metadata.full_name||u.email||"").slice(0,150)});
-          if(applicationError&&applicationError.code!=="23505")throw applicationError;
-        }
-        window.location.replace("/aspire");return;
-      }
-      // A full navigation guarantees middleware re-evaluates the new auth cookies
-      // and applies Astra-only entity restrictions before rendering the dashboard.
-      window.location.replace("/");
+      // Membership rows decide the destination. Editable user metadata does not.
+      const path = await resolveHomePath();
+      window.location.replace(path);
     } catch (error) {
       setError(error instanceof Error ? error.message : "登录暂时失败，请检查网络连接后重试。");
     } finally {

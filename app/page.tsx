@@ -313,9 +313,8 @@ export default function Home() {
   };
 
   const handleSignOut = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push("/login");
+    const { signOutErp } = await import("@/lib/sign-out-client");
+    await signOutErp();
   };
 
   const handleComplete = async (booking: any) => {

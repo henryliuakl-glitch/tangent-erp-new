@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {usePathname,useRouter} from "next/navigation";
+import {usePathname} from "next/navigation";
 import {useState} from "react";
 import type {ComponentType} from "react";
 import {
@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import {useBusiness} from "@/contexts/BusinessContext";
 import {isDrivingSchoolBusiness} from "@/lib/business";
-import {createClient} from "@/lib/supabase/client";
+import {signOutErp} from "@/lib/sign-out-client";
 
 type IconComponent=ComponentType<{className?:string}>;
 function DockLink({href,icon:Icon,label,active,accent=false,onClick}:{
@@ -30,7 +30,7 @@ function DockLink({href,icon:Icon,label,active,accent=false,onClick}:{
 const pill="flex items-center gap-3 rounded-xl border border-[#ededf5] bg-white p-3 text-sm font-semibold text-[#383a57]";
 
 export function MobileDock(){
-  const pathname=usePathname(),router=useRouter();
+  const pathname=usePathname();
   const {currentBusinessId,careOnly,astraOnly,crmAllowed}=useBusiness();
   const [more,setMore]=useState(false);
   const driving=isDrivingSchoolBusiness(currentBusinessId);
@@ -42,8 +42,7 @@ export function MobileDock(){
   const active=(path:string)=>pathname===path||pathname.startsWith(path+"/");
   async function signOut(){
     close();
-    const db=createClient();await db.auth.signOut();
-    router.replace("/login");router.refresh();
+    await signOutErp();
   }
   const extra=careOnly?[{href:"/afterschool",label:"晚托",icon:Baby}]:family?[]:[
     ...(crmAllowed&&["cus","astra"].includes(currentBusinessId)?[{href:"/crm",label:"招生",icon:UserRoundSearch}]:[]),

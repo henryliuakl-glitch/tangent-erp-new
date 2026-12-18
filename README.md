@@ -1,3 +1,14 @@
+# Tangent ERP
+
+多实体运营平台。Aspire Academy Limited 是其中的独立公司账套，不是 Tangent Group 的下属品牌。
+
+Aspire 的权限、报销、股东资金和迁移说明见 [docs/aspire-academy.md](docs/aspire-academy.md)。管理汇总在复式记账完成前不是正式财务报表。
+
+```bash
+npm test
+npm run dev
+```
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

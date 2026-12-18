@@ -10,13 +10,44 @@ const withPWA = withPWAInit({
   disable: process.env.NODE_ENV === "development",
   workboxOptions: {
     skipWaiting: true, // ✅ 移到这里
+    clientsClaim: true,
     disableDevLogs: true,
+    // Authenticated HTML must not survive sign-out in the installed app.
+    runtimeCaching: [
+      {
+        urlPattern: ({ request }: { request: Request }) => request.mode === "navigate",
+        handler: "NetworkOnly",
+      },
+      {
+        urlPattern: /\/_next\/static\/.*/i,
+        handler: "CacheFirst",
+        options: { cacheName: "tangent-static", expiration: { maxEntries: 64, maxAgeSeconds: 86400 } },
+      },
+    ],
   },
 });
 
 const nextConfig = {
   // @ts-ignore: 忽略 turbopack 属性的类型报错
   turbopack: {},
+  async headers() {
+    return [
+      {
+        source: "/aspire",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store, max-age=0" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+      {
+        source: "/aspire/:path*",
+        headers: [
+          { key: "Cache-Control", value: "private, no-store, max-age=0" },
+          { key: "Referrer-Policy", value: "no-referrer" },
+        ],
+      },
+    ];
+  },
 } satisfies NextConfig;
 
 export default withPWA(nextConfig);
