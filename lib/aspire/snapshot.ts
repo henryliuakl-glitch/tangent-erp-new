@@ -1,0 +1,83 @@
+import type { Flags } from "@/lib/aspire/domain";
+
+export type MemberView = {
+  userId: string;
+  email: string;
+  fullName: string;
+  role: string;
+  status: string;
+  disabledAt: string | null;
+  flags: Flags;
+};
+
+export type LedgerView = {
+  id: string;
+  number: string;
+  date: string;
+  kind: string;
+  amount: number;
+  description: string;
+  counterparty: string;
+  categoryId: string | null;
+  gstTreatment: string;
+  gstAmount: number;
+  paymentAccountId: string | null;
+  transferAccountId: string | null;
+  paymentMethod: string;
+  paymentStatus: string;
+  paidOn: string | null;
+  shareholderId: string | null;
+  budgetItemId: string | null;
+  fundingType: string | null;
+  status: string;
+  reviewNote: string | null;
+  createdBy: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  voidedAt: string | null;
+  reversalOf: string | null;
+  sourceReimbursementId: string | null;
+  createdAt: string | null;
+};
+
+export type CategoryView = { id: string; code: string; name: string; kind: string; gstTreatment: string; active: boolean };
+export type SettingsView = { registered: boolean; effectiveOn: string | null; rate: number | null; fyMonth: number | null; currency: string };
+export type ShareholderView = { id: string; name: string; memberUserId: string | null; agreedCapital: number | null; active: boolean };
+export type MovementView = { id: string; shareholderId: string | null; type: string; direction: "increase" | "decrease"; amount: number; ledgerId: string | null; note: string; occurredOn: string };
+export type BudgetView = { id: string; name: string; categoryId: string | null; planned: number | null; funding: string; payer: string; status: string; notes: string };
+export type AccountView = { id: string; name: string; kind: string; opening: number; statementBalance: number | null; statementOn: string | null; active: boolean };
+export type BankLineView = { id: string; accountId: string; date: string; amount: number; direction: "in" | "out"; description: string; reference: string; source: string; matchStatus: string; ledgerId: string | null };
+export type ReimbursementView = { id: string; reference: string; applicantId: string; payerUserId: string | null; payerName: string; expenseDate: string; amount: number; categoryId: string | null; purpose: string; status: string; paymentAccountId: string | null; paidOn: string | null; reviewNote: string | null };
+export type ReimbursementItemView = { id: string; reimbursementId: string; description: string; amount: number; categoryId: string | null };
+export type DocumentView = { id: string; ledgerId: string | null; reimbursementId: string | null; fileName: string; mime: string; invoiceNumber: string; supplier: string; documentDate: string | null; amount: number | null; duplicateOf: string | null; uploadedBy: string };
+export type RuleView = { id: string; subject: string; mode: "single" | "any" | "all"; minAmount: number | null; approverIds: string[]; blockSelf: boolean; active: boolean };
+export type ApprovalView = { id: string; subject: string; subjectId: string; status: string; requestedBy: string; amount: number | null };
+export type AuditView = { id: string; actorId: string | null; action: string; entity: string; entityId: string | null; createdAt: string };
+export type NoticeView = { id: string; kind: string; title: string; body: string; readAt: string | null; createdAt: string };
+export type ChartView = { id: string; code: string; name: string; accountType: string; gstTreatment: string; active: boolean };
+
+export type AspireSnapshot = {
+  today: string;
+  canOpenErp: boolean;
+  member: MemberView | null;
+  schemaReady: boolean;
+  warning: string | null;
+  truncated: boolean;
+  members: MemberView[];
+  ledger: LedgerView[];
+  categories: CategoryView[];
+  settings: SettingsView;
+  shareholders: ShareholderView[];
+  movements: MovementView[];
+  budgets: BudgetView[];
+  accounts: AccountView[];
+  lines: BankLineView[];
+  reimbursements: ReimbursementView[];
+  items: ReimbursementItemView[];
+  documents: DocumentView[];
+  rules: RuleView[];
+  approvals: ApprovalView[];
+  audit: AuditView[];
+  notices: NoticeView[];
+  chart: ChartView[];
+};

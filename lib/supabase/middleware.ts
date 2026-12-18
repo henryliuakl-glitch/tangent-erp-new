@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { decideAspireGate, hasErpAccess, normalizeAspireStatus } from "@/lib/aspire/domain";
 
 const AUTH_COOKIE_MAX_AGE = 60 * 24 * 60 * 60;
 
@@ -65,14 +66,16 @@ export async function updateSession(request: NextRequest) {
       .select("business_unit_id,role").eq("user_id",user.id)
       .in("business_unit_id",["cus","care","astra"]);
     const {data:aspire,error:aspireError}=await supabase.from("aspire_members").select("status").eq("user_id",user.id).maybeSingle();
-    const existingAccess=!roleError&&!!members?.some(m=>(m.business_unit_id==="cus"&&m.role==="owner")||m.business_unit_id==="astra"||m.business_unit_id==="care");
-    const aspirePath=pathname==="/aspire"||pathname.startsWith("/aspire/");
-    if(!aspireError&&aspire&&aspirePath)return supabaseResponse;
-    if(!existingAccess&&!aspireError&&aspire){
-      const url=request.nextUrl.clone();url.pathname="/aspire";url.search="";
-      const response=NextResponse.redirect(url);supabaseResponse.cookies.getAll().forEach(c=>response.cookies.set(c.name,c.value,c));return response;
+    const existingAccess=!roleError&&hasErpAccess(members);
+    const aspireStatus=aspireError?"none":normalizeAspireStatus(aspire?.status);
+    const gate=decideAspireGate({pathname,aspireStatus,hasErpAccess:existingAccess});
+    if(gate.type==="redirect"||(gate.type==="allow"&&(pathname==="/aspire"||pathname.startsWith("/aspire/")))){
+      const response=gate.type==="redirect"?NextResponse.redirect(new URL("/aspire",request.url)):supabaseResponse;
+      if(gate.type==="redirect")supabaseResponse.cookies.getAll().forEach(c=>response.cookies.set(c.name,c.value));
+      response.headers.set("Cache-Control","private, no-store, max-age=0");
+      response.headers.set("Referrer-Policy","no-referrer");
+      return response;
     }
-    if(aspirePath&&existingAccess)return supabaseResponse;
     const owner=!roleError&&!!members?.some(m=>m.business_unit_id==="cus"&&m.role==="owner");
     const astraMember=!roleError&&!!members?.some(m=>m.business_unit_id==="astra"&&["owner","admin","teacher","viewer"].includes(m.role));
     const careMember=!roleError&&!!members?.some(m=>m.business_unit_id==="care");

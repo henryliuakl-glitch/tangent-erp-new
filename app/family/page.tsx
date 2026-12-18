@@ -168,9 +168,8 @@ export default function FamilyPage() {
   }, []);
 
   const handleSignOut = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push("/login");
+    const { signOutErp } = await import("@/lib/sign-out-client");
+    await signOutErp();
   };
 
   const familyBusinesses = [

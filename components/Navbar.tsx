@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import {usePathname,useRouter} from "next/navigation";
+import {usePathname} from "next/navigation";
 import {LayoutDashboard,Users,CalendarDays,ReceiptText,GraduationCap,Baby,CarFront,House,LogOut,Plus,UserRoundSearch,Timer} from "lucide-react";
-import {createClient} from "@/lib/supabase/client";
+import {signOutErp} from "@/lib/sign-out-client";
 import {useBusiness} from "@/contexts/BusinessContext";
 import BusinessSwitcher from "@/components/BusinessSwitcher";
 type Item={href:string;label:string;icon:typeof LayoutDashboard};
@@ -17,7 +17,7 @@ const care:Item={href:"/afterschool",label:"晚托",icon:Baby};
 const car:Item={href:"/vehicles",label:"车辆",icon:CarFront};
 const family:Item={href:"/family",label:"家庭",icon:House};
 export function Navbar(){
-  const pathname=usePathname(),router=useRouter();
+  const pathname=usePathname();
   const {currentBusinessId,careOnly,astraOnly,crmAllowed}=useBusiness();
   const nav:Item[]=careOnly?[teaching,care]:
     currentBusinessId==="family"?[family]:
@@ -28,7 +28,7 @@ export function Navbar(){
         ...(["sine","tangent"].includes(currentBusinessId)?[car]:[])];
   const active=(href:string)=>href==="/"?pathname==="/":pathname===href||pathname.startsWith(href+"/");
   const quickHref=currentBusinessId==="sine"?"/bookings/quick":"/bookings/new";
-  async function signOut(){await createClient().auth.signOut();router.replace("/login");router.refresh();}
+  async function signOut(){await signOutErp();}
   return <aside className="erp-sidebar" aria-label="主导航">
     <Link href={careOnly?"/teaching":currentBusinessId==="family"?"/family":"/"}
       className="erp-sidebar-brand" aria-label="Tangent ERP">
