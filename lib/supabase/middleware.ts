@@ -64,6 +64,15 @@ export async function updateSession(request: NextRequest) {
     const {data:members,error:roleError}=await supabase.from("erp_memberships")
       .select("business_unit_id,role").eq("user_id",user.id)
       .in("business_unit_id",["cus","care","astra"]);
+    const {data:aspire,error:aspireError}=await supabase.from("aspire_members").select("status").eq("user_id",user.id).maybeSingle();
+    const existingAccess=!roleError&&!!members?.some(m=>(m.business_unit_id==="cus"&&m.role==="owner")||m.business_unit_id==="astra"||m.business_unit_id==="care");
+    const aspirePath=pathname==="/aspire"||pathname.startsWith("/aspire/");
+    if(!aspireError&&aspire&&aspirePath)return supabaseResponse;
+    if(!existingAccess&&!aspireError&&aspire){
+      const url=request.nextUrl.clone();url.pathname="/aspire";url.search="";
+      const response=NextResponse.redirect(url);supabaseResponse.cookies.getAll().forEach(c=>response.cookies.set(c.name,c.value,c));return response;
+    }
+    if(aspirePath&&existingAccess)return supabaseResponse;
     const owner=!roleError&&!!members?.some(m=>m.business_unit_id==="cus"&&m.role==="owner");
     const astraMember=!roleError&&!!members?.some(m=>m.business_unit_id==="astra"&&["owner","admin","teacher","viewer"].includes(m.role));
     const careMember=!roleError&&!!members?.some(m=>m.business_unit_id==="care");
