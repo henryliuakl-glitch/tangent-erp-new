@@ -4,6 +4,7 @@ import * as React from "react";
 import { Check, ChevronsUpDown, Building2, Car, LayoutGrid, House } from "lucide-react";
 import { useBusiness } from "@/contexts/BusinessContext";
 import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button"; 
 // 如果 Button 也没装，可以把 Button 换成普通的 <button className="...">
 
@@ -18,6 +19,8 @@ const BUSINESS_UNITS = [
 export default function BusinessSwitcher({compact=false}:{compact?:boolean}) {
   const router = useRouter();
   const [isOpen, setIsOpen] = React.useState(false);
+  const [aspireAllowed,setAspireAllowed]=React.useState(false);
+  React.useEffect(()=>{let active=true;const db=createClient();void db.auth.getUser().then(async ({data:{user}})=>{if(!user)return;const {data}=await db.from("aspire_members").select("status").eq("user_id",user.id).maybeSingle();if(active)setAspireAllowed(data?.status==="approved");});return()=>{active=false;};},[]);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
   
   // ✅ 获取全局状态
@@ -66,10 +69,11 @@ export default function BusinessSwitcher({compact=false}:{compact?:boolean}) {
             <div className="px-2 py-1.5 text-xs font-semibold text-slate-500">
               选择业务单元
             </div>
-            {BUSINESS_UNITS.map((unit) => (
+            {[...BUSINESS_UNITS,...(aspireAllowed?[{id:"aspire",name:"Aspire Academy Limited",icon:Building2}]:[])].map((unit) => (
               <button
                 key={unit.id}
                 onClick={() => {
+                  if(unit.id==="aspire"){setIsOpen(false);router.push("/aspire");return;}
                   setBusinessId(unit.id);
                   setIsOpen(false);
                   router.push(unit.id === "family" ? "/family" : "/");
