@@ -271,12 +271,12 @@ function adminClient() {
   return createAdminClient(url, secret, { auth: { autoRefreshToken: false, persistSession: false } });
 }
 
-async function findAuthUserId(admin: NonNullable<ReturnType<typeof adminClient>>, email: string) {
+async function findAuthUser(admin: NonNullable<ReturnType<typeof adminClient>>, email: string) {
   for (let page = 1; page <= 10; page += 1) {
     const listed = await admin.auth.admin.listUsers({ page, perPage: 200 });
     if (listed.error) throw listed.error;
     const found = listed.data.users.find((user) => user.email?.toLowerCase() === email);
-    if (found) return found.id;
+    if (found) return found;
     if (listed.data.users.length < 200) return null;
   }
   return null;
@@ -294,8 +294,10 @@ export async function openAspireAccount(input: { fullName: string; email: string
   const admin = adminClient();
   if (!admin) return { ok: false, message: "服务器还没有配置账号开通密钥，暂时不能创建登录账号。" };
   try {
-    let userId = await findAuthUserId(admin, email);
+    const existing = await findAuthUser(admin, email);
+    let userId = existing?.id ?? null;
     let created = false;
+    let passwordSet = false;
     if (!userId) {
       const createdUser = await admin.auth.admin.createUser({
         email,
@@ -306,12 +308,19 @@ export async function openAspireAccount(input: { fullName: string; email: string
       if (createdUser.error || !createdUser.data.user) return { ok: false, message: createdUser.error?.message || "创建登录账号失败" };
       userId = createdUser.data.user.id;
       created = true;
+      passwordSet = true;
+    } else if (!existing?.email_confirmed_at) {
+      const confirmed = await admin.auth.admin.updateUserById(userId, { email_confirm: true, password });
+      if (confirmed.error) return { ok: false, message: confirmed.error.message || "确认登录账号失败" };
+      passwordSet = true;
     }
     const attached = await gate.supabase.rpc("aspire_attach_member", { p_user_id: userId, p_email: email, p_full_name: fullName });
     if (attached.error) return failed(attached.error, "开通失败");
     return {
       ok: true,
-      message: created ? `已开通 ${email}。请把默认密码发给对方。` : `${email} 已有登录账号，密码没有改动。对方用原来的密码即可进入 Aspire。`,
+      message: passwordSet || created
+        ? `已开通 ${email}。请把默认密码发给对方。`
+        : `${email} 已有登录账号，密码没有改动。对方用原来的密码即可进入 Aspire。`,
     };
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : "开通失败" };
@@ -327,7 +336,7 @@ export async function resetAspirePassword(userId: string, password: string): Pro
   if (member.can_manage_accounts) return { ok: false, message: "主账户请在登录页自行修改密码" };
   const admin = adminClient();
   if (!admin) return { ok: false, message: "服务器还没有配置账号开通密钥，暂时不能重设密码。" };
-  const updated = await admin.auth.admin.updateUserById(userId, { password });
+  const updated = await admin.auth.admin.updateUserById(userId, { password, email_confirm: true });
   if (updated.error) return { ok: false, message: updated.error.message };
   return { ok: true, message: `已重设 ${member.email} 的密码。` };
 }
