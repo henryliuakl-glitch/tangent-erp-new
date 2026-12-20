@@ -51,3 +51,13 @@ test("reimbursement self-approval stays blocked in SQL", () => {
   assert.match(sql, /申请人不能审核自己的报销/);
   assert.match(sql, /不能审核自己提交的记录/);
 });
+
+test("legacy role and status checks are replaced before rewriting members", () => {
+  const dropAt = sql.indexOf("Existing production tables were created with narrower check constraints");
+  const rewriteAt = sql.indexOf("when lower(email) = 'henry.liu.akl@gmail.com' and role = 'reviewer' then 'account_admin'");
+  assert.ok(dropAt > 0 && rewriteAt > dropAt);
+  assert.match(sql, /aspire_members_role_check/);
+  assert.match(sql, /'account_admin'/);
+  assert.match(sql, /'disabled'/);
+  assert.match(sql, /'returned'/);
+});

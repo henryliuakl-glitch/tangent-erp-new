@@ -333,6 +333,29 @@ alter table public.aspire_ledger drop constraint if exists aspire_ledger_transfe
 alter table public.aspire_ledger
   add constraint aspire_ledger_transfer_fk foreign key (transfer_account_id) references public.aspire_bank_accounts(id);
 
+-- Existing production tables were created with narrower check constraints.
+-- Drop those before rewriting legacy roles, statuses, and ledger kinds.
+do $$
+declare r record;
+begin
+  for r in
+    select rel.relname, c.conname
+    from pg_constraint c
+    join pg_class rel on rel.oid = c.conrelid
+    join pg_namespace n on n.oid = rel.relnamespace
+    where n.nspname = 'public'
+      and rel.relname in ('aspire_members', 'aspire_ledger')
+      and c.contype = 'c'
+      and (
+        pg_get_constraintdef(c.oid) ilike '%role%'
+        or pg_get_constraintdef(c.oid) ilike '%status%'
+        or pg_get_constraintdef(c.oid) ilike '%kind%'
+      )
+  loop
+    execute format('alter table public.%I drop constraint if exists %I', r.relname, r.conname);
+  end loop;
+end $$;
+
 -- Preserve abilities already exercised by approved legacy rows.
 -- Reviewer is split: only Henry's legacy reviewer row gains account administration.
 update public.aspire_members
@@ -2034,5 +2057,22 @@ begin
     )
   $policy$;
 end $$;
+
+alter table public.aspire_members drop constraint if exists aspire_members_role_check;
+alter table public.aspire_members
+  add constraint aspire_members_role_check
+  check (role in ('account_admin', 'finance_approver', 'finance_operator', 'member', 'viewer', 'accountant', 'reviewer'));
+alter table public.aspire_members drop constraint if exists aspire_members_status_check;
+alter table public.aspire_members
+  add constraint aspire_members_status_check
+  check (status in ('pending', 'approved', 'rejected', 'disabled'));
+alter table public.aspire_ledger drop constraint if exists aspire_ledger_kind_check;
+alter table public.aspire_ledger
+  add constraint aspire_ledger_kind_check
+  check (kind in ('income', 'expense', 'capital', 'loan', 'loan_repayment', 'reimbursement', 'dividend', 'transfer'));
+alter table public.aspire_ledger drop constraint if exists aspire_ledger_status_check;
+alter table public.aspire_ledger
+  add constraint aspire_ledger_status_check
+  check (status in ('pending', 'approved', 'rejected', 'returned'));
 
 commit;

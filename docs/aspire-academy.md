@@ -23,4 +23,6 @@ Henry 点「记一笔」即可入账。以前留下的待确认出资，由 Henr
 1. `supabase/migrations/20261219_aspire_rbac_and_finance.sql`
 2. `supabase/migrations/20261220_aspire_shareholder_book.sql`
 
+第一份会先放开旧库里只允许 `member`、`reviewer`、`viewer` 的角色限制，再把 Henry 设为主账户。
+
 开通账号需要服务器上的 `SUPABASE_SERVICE_ROLE_KEY`。这个密钥只在服务端使用，不会发给浏览器。
