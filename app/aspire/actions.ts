@@ -9,7 +9,7 @@ export type ActionResult = { ok: true; message?: string; duplicateOf?: string | 
 function failed(error: { message?: string } | null, fallback: string): ActionResult {
   const message = error?.message || fallback;
   if (/does not exist|schema cache|aspire_/i.test(message)) {
-    return { ok: false, message: "Aspire 数据库迁移尚未应用。请先执行 supabase/migrations/20261219_aspire_rbac_and_finance.sql。" };
+    return { ok: false, message: "暂时无法完成，请稍后再试。" };
   }
   return { ok: false, message };
 }

@@ -25,7 +25,7 @@ export default function AspireWorkspace({ snapshot }: { snapshot: AspireSnapshot
   const [recording, setRecording] = useState(false);
   const member = snapshot.member;
   const canManage = !!member?.flags.manageAccounts;
-  const canRecord = !!member && (member.flags.manageAccounts || member.flags.record);
+  const canRecord = !!member && member.status === "approved" && !member.disabledAt;
 
   const run = (action: () => Promise<ActionResult>, done?: () => void) => {
     start(async () => {
@@ -110,9 +110,7 @@ function Book({ snapshot, canRecord, canManage, pending, onRecord, run }: {
   return <div className="space-y-4">
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p className="text-xs font-semibold tracking-[0.16em] text-slate-400">开业前</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">股东投入</h1>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">这里只记每位股东投入了多少钱。出资和借款分开，避免把借款算成出资。</p>
+        <h1 className="text-3xl font-bold tracking-tight">股东投入</h1>
       </div>
       {canRecord && <button className={primary} onClick={onRecord}><Plus size={16} />记一笔</button>}
     </header>
@@ -120,7 +118,7 @@ function Book({ snapshot, canRecord, canManage, pending, onRecord, run }: {
     <section className="erp-surface p-6">
       <p className="text-sm text-slate-500">已确认出资合计</p>
       <p className="mt-2 text-4xl font-bold tabular-nums tracking-tight">{formatNzd(book.invested)}</p>
-      {book.loan !== 0 && <p className="mt-2 text-sm text-slate-500">另有股东借款净额 {formatNzd(book.loan)}，不计入上面的出资合计。</p>}
+      {book.loan !== 0 && <p className="mt-2 text-sm text-slate-500">借款 {formatNzd(book.loan)}</p>}
     </section>
 
     <section className="erp-surface overflow-hidden">
@@ -131,12 +129,12 @@ function Book({ snapshot, canRecord, canManage, pending, onRecord, run }: {
           <span className="text-lg font-semibold tabular-nums">{formatNzd(row.invested)}</span>
         </div>
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-indigo-500" style={{ width: `${Math.max(4, (row.invested / max) * 100)}%` }} /></div>
-        {row.loan !== 0 && <p className="mt-2 text-xs text-slate-500">借款净额 {formatNzd(row.loan)}</p>}
-      </li>)}</ul> : <p className="px-5 py-12 text-center text-sm text-slate-500">还没有股东投入。记下第一笔后，这里会按人汇总。</p>}
+        {row.loan !== 0 && <p className="mt-2 text-xs text-slate-500">借款 {formatNzd(row.loan)}</p>}
+      </li>)}</ul> : null}
     </section>
 
     {book.pending.length > 0 && <section className="erp-surface overflow-hidden">
-      <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-semibold">待确认的旧记录</h2><p className="mt-1 text-xs text-slate-500">这些是以前提交、还没计入合计的记录。</p></div>
+      <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-semibold">待确认</h2></div>
       <ul>{book.pending.map((entry) => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 last:border-0">
         <div><p className="font-medium">{shareholderName(entry, snapshot.shareholders)}</p><p className="text-xs text-slate-500">{entry.date} · {entry.kind === "loan" ? "借款" : "出资"} · {formatNzd(entry.amount)}</p></div>
         {canManage && <button className={secondary} disabled={pending} onClick={() => run(() => actions.confirmContribution(entry.id))}>确认计入</button>}
@@ -151,7 +149,7 @@ function Book({ snapshot, canRecord, canManage, pending, onRecord, run }: {
           <p className="mt-1 text-xs text-slate-500">{entry.date} · {entry.kind === "loan" ? "借款" : entry.kind === "loan_repayment" ? "偿还借款" : "出资"}{entry.description ? ` · ${entry.description}` : ""}</p>
         </div>
         <p className="font-semibold tabular-nums">{formatNzd(entry.amount)}</p>
-      </li>)}</ul> : <p className="px-5 py-12 text-center text-sm text-slate-500">明细会显示在这里。</p>}
+      </li>)}</ul> : null}
     </section>
   </div>;
 }
@@ -178,7 +176,7 @@ function RecordDialog({ snapshot, pending, onClose, run }: {
         note: String(form.get("note") || ""),
       }), onClose);
     }}>
-      <div className="flex items-start justify-between"><div><h2 className="text-xl font-bold">记一笔投入</h2><p className="mt-1 text-sm text-slate-500">保存后立即计入该股东的合计。</p></div><button type="button" aria-label="关闭" onClick={onClose}><X size={18} /></button></div>
+      <div className="flex items-start justify-between"><h2 className="text-xl font-bold">记一笔投入</h2><button type="button" aria-label="关闭" onClick={onClose}><X size={18} /></button></div>
       <label className="block text-sm font-medium">股东<input name="shareholder" required list="aspire-shareholders" className={field} placeholder="股东姓名" /><datalist id="aspire-shareholders">{names.map((name) => <option key={name} value={name} />)}</datalist></label>
       <label className="block text-sm font-medium">金额 NZD<input name="amount" type="number" min="0.01" step="0.01" required className={field} /></label>
       <label className="block text-sm font-medium">日期<input name="date" type="date" required defaultValue={snapshot.today} className={field} /></label>
@@ -196,9 +194,7 @@ function Members({ snapshot, pending, run }: {
 }) {
   return <div className="space-y-4">
     <header>
-      <p className="text-xs font-semibold tracking-[0.16em] text-slate-400">主账户</p>
-      <h1 className="mt-1 text-3xl font-bold tracking-tight">开通账号</h1>
-      <p className="mt-2 text-sm leading-6 text-slate-500">股东把邮箱发给你。在这里开通，并设置默认密码。对方就可以登录 Aspire。</p>
+      <h1 className="text-3xl font-bold tracking-tight">开通账号</h1>
     </header>
     <form className="erp-surface grid gap-3 p-5 md:grid-cols-2" onSubmit={(event) => {
       event.preventDefault();

@@ -37,13 +37,14 @@ begin
     can_record, can_pay, can_submit, can_export, reviewed_by, reviewed_at
   ) values (
     p_user_id, v_email, v_name, 'member', 'approved', false, false,
-    false, false, false, false, auth.uid(), now()
+    true, false, false, false, auth.uid(), now()
   )
   on conflict (user_id) do update
     set email = excluded.email,
         full_name = excluded.full_name,
         status = 'approved',
         disabled_at = null,
+        can_record = true,
         reviewed_by = auth.uid(),
         reviewed_at = now(),
         updated_at = now();
@@ -100,7 +101,7 @@ declare
   v_id uuid := gen_random_uuid();
   v_amount numeric;
 begin
-  if not (public.aspire_can('manage_accounts') or public.aspire_can('record')) then
+  if not public.aspire_is_active() then
     raise exception '没有记录股东投入的权限';
   end if;
   if p_kind not in ('capital', 'loan') then raise exception '只能记录出资或借款'; end if;

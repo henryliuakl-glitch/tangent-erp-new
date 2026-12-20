@@ -14,7 +14,7 @@ Aspire 现在先做一件事：校区开业前，记录每位股东投入了多�
 
 首页按股东汇总已确认的出资。借款单独显示，不计入出资合计。
 
-Henry 点「记一笔」即可入账。以前留下的待确认出资，由 Henry 确认后才计入合计。
+已开通的账号都可以点「记一笔」入账。以前留下的待确认出资，由 Henry 确认后才计入合计。
 
 ## 上线
 
@@ -22,5 +22,6 @@ Henry 点「记一笔」即可入账。以前留下的待确认出资，由 Henr
 
 1. `supabase/migrations/20261219_aspire_rbac_and_finance.sql`
 2. `supabase/migrations/20261220_aspire_shareholder_book.sql`
+3. `supabase/migrations/20261221_aspire_member_record.sql`
 
 开通账号需要服务器上的 `SUPABASE_SERVICE_ROLE_KEY`。这个密钥只在服务端使用，不会发给浏览器。
