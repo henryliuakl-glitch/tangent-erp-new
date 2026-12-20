@@ -100,7 +100,7 @@ export async function loadAspire(): Promise<{ userId: string | null; snapshot: A
     db.from("aspire_members").select("*").order("created_at"),
   ]);
   const schemaReady = !categories.missing && !reimbursements.missing && !settings.error;
-  const warning = schemaReady ? null : "部分新表尚未应用。请先执行 20261219_aspire_rbac_and_finance.sql，现有账目不会被删除。";
+  const warning = schemaReady ? null : "账本还没准备好。请先执行数据库迁移，现有账目不会被删除。";
   const settingRow = (settings.data || null) as Record<string, unknown> | null;
   return {
     userId: user.id,

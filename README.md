@@ -2,7 +2,7 @@
 
 多实体运营平台。Aspire Academy Limited 是其中的独立公司账套，不是 Tangent Group 的下属品牌。
 
-Aspire 的权限、报销、股东资金和迁移说明见 [docs/aspire-academy.md](docs/aspire-academy.md)。管理汇总在复式记账完成前不是正式财务报表。
+Aspire 目前是开业前的股东投入账本。账号由主账户开通。说明见 [docs/aspire-academy.md](docs/aspire-academy.md)。
 
 ```bash
 npm test

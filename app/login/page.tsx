@@ -2,7 +2,6 @@
 
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
-import Link from "next/link";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { createClient, getRememberMe, setRememberMe } from "@/lib/supabase/client";
 import { resolveHomePath } from "@/app/aspire/actions";
@@ -167,7 +166,7 @@ export default function LoginPage() {
             </form>
           </div>
 
-          <p className="tangent-login-footnote">Authorized Personnel Only · <Link href="/register/aspire">Apply for Aspire account</Link></p>
+          <p className="tangent-login-footnote">Authorized Personnel Only · Aspire 账号由管理员开通</p>
         </div>
       </section>
     </main>

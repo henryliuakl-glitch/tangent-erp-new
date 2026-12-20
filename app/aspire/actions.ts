@@ -1,5 +1,6 @@
 "use server";
 
+import { createClient as createAdminClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { hasErpAccess, normalizeAspireStatus } from "@/lib/aspire/domain";
 
@@ -250,6 +251,112 @@ export async function markNotification(id: string): Promise<ActionResult> {
   const { error } = await supabase.rpc("aspire_mark_notification", { p_id: id });
   if (error) return failed(error, "通知更新失败");
   return { ok: true };
+}
+
+async function requireAccountAdmin() {
+  const supabase = await db();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { supabase, error: "需要登录" };
+  const { data: member } = await supabase.from("aspire_members").select("status,disabled_at,can_manage_accounts").eq("user_id", user.id).maybeSingle();
+  if (member?.status !== "approved" || member.disabled_at || member.can_manage_accounts !== true) {
+    return { supabase, error: "只有主账户可以管理 Aspire 账号" };
+  }
+  return { supabase, error: null };
+}
+
+function adminClient() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !secret) return null;
+  return createAdminClient(url, secret, { auth: { autoRefreshToken: false, persistSession: false } });
+}
+
+async function findAuthUserId(admin: NonNullable<ReturnType<typeof adminClient>>, email: string) {
+  for (let page = 1; page <= 10; page += 1) {
+    const listed = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    if (listed.error) throw listed.error;
+    const found = listed.data.users.find((user) => user.email?.toLowerCase() === email);
+    if (found) return found.id;
+    if (listed.data.users.length < 200) return null;
+  }
+  return null;
+}
+
+export async function openAspireAccount(input: { fullName: string; email: string; password: string }): Promise<ActionResult> {
+  const gate = await requireAccountAdmin();
+  if (gate.error) return { ok: false, message: gate.error };
+  const fullName = input.fullName.trim();
+  const email = input.email.trim().toLowerCase();
+  const password = input.password;
+  if (fullName.length < 1) return { ok: false, message: "请填写姓名" };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, message: "邮箱格式不正确" };
+  if (password.length < 8) return { ok: false, message: "默认密码至少 8 位" };
+  const admin = adminClient();
+  if (!admin) return { ok: false, message: "服务器还没有配置账号开通密钥，暂时不能创建登录账号。" };
+  try {
+    let userId = await findAuthUserId(admin, email);
+    let created = false;
+    if (!userId) {
+      const createdUser = await admin.auth.admin.createUser({
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: fullName },
+      });
+      if (createdUser.error || !createdUser.data.user) return { ok: false, message: createdUser.error?.message || "创建登录账号失败" };
+      userId = createdUser.data.user.id;
+      created = true;
+    }
+    const attached = await gate.supabase.rpc("aspire_attach_member", { p_user_id: userId, p_email: email, p_full_name: fullName });
+    if (attached.error) return failed(attached.error, "开通失败");
+    return {
+      ok: true,
+      message: created ? `已开通 ${email}。请把默认密码发给对方。` : `${email} 已有登录账号，密码没有改动。对方用原来的密码即可进入 Aspire。`,
+    };
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : "开通失败" };
+  }
+}
+
+export async function resetAspirePassword(userId: string, password: string): Promise<ActionResult> {
+  const gate = await requireAccountAdmin();
+  if (gate.error) return { ok: false, message: gate.error };
+  if (password.length < 8) return { ok: false, message: "密码至少 8 位" };
+  const { data: member } = await gate.supabase.from("aspire_members").select("email,can_manage_accounts").eq("user_id", userId).maybeSingle();
+  if (!member) return { ok: false, message: "账号不存在" };
+  if (member.can_manage_accounts) return { ok: false, message: "主账户请在登录页自行修改密码" };
+  const admin = adminClient();
+  if (!admin) return { ok: false, message: "服务器还没有配置账号开通密钥，暂时不能重设密码。" };
+  const updated = await admin.auth.admin.updateUserById(userId, { password });
+  if (updated.error) return { ok: false, message: updated.error.message };
+  return { ok: true, message: `已重设 ${member.email} 的密码。` };
+}
+
+export async function setAspireMemberActive(userId: string, disabled: boolean, reason: string): Promise<ActionResult> {
+  const supabase = await db();
+  const { error } = await supabase.rpc("aspire_set_member_active", { p_user_id: userId, p_disabled: disabled, p_reason: reason });
+  if (error) return failed(error, "账号状态更新失败");
+  return { ok: true, message: disabled ? "账号已停用" : "账号已恢复" };
+}
+
+export async function recordContribution(input: { date: string; shareholder: string; amount: number; kind: "capital" | "loan"; note: string }): Promise<ActionResult> {
+  const supabase = await db();
+  const { error } = await supabase.rpc("aspire_record_contribution", {
+    p_date: input.date,
+    p_shareholder_name: input.shareholder,
+    p_amount: input.amount,
+    p_kind: input.kind,
+    p_note: input.note,
+  });
+  if (error) return failed(error, "记录失败");
+  return { ok: true, message: "已记入股东投入账本" };
+}
+
+export async function confirmContribution(id: string): Promise<ActionResult> {
+  const supabase = await db();
+  const { error } = await supabase.rpc("aspire_confirm_contribution", { p_id: id });
+  if (error) return failed(error, "确认失败");
+  return { ok: true, message: "已计入股东投入" };
 }
 
 export async function setNotificationPref(kind: string, inApp: boolean, email: boolean): Promise<ActionResult> {
